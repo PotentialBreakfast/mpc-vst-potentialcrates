@@ -43,6 +43,9 @@ def main():
         built.append("%s=%s" % (look, dst))
     subprocess.run([sys.executable, os.path.join(kit, "tools", "make_skinset.py"), "-o", os.path.join(skin, "Plugin Skins")]
                    + built + ["--active", "print"], check=True)
+    images = os.path.join(vst, "browser_images")   # an instrument's Sounds mode tile and Track Edit icon (Akai SDK 1.2)
+    if os.path.isdir(images):
+        shutil.copytree(images, os.path.join(skin, "Plugin Skins", "browser_images"), dirs_exist_ok=True)
     print("looks: built %s" % skin)
 
 

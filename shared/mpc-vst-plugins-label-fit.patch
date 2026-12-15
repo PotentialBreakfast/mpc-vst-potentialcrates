@@ -1,5 +1,5 @@
 diff --git a/tools/html_art.py b/tools/html_art.py
-index eec4a52..c618f7b 100755
+index eec4a52c..c618f7b9 100755
 --- a/tools/html_art.py
 +++ b/tools/html_art.py
 @@ -346,6 +346,7 @@ def scope_svg(src, prefix):
@@ -45,18 +45,33 @@ index eec4a52..c618f7b 100755
      def render(self):
          from PIL import Image
 diff --git a/tools/shadow_skin.py b/tools/shadow_skin.py
-index 3fcf899..35a8948 100644
+index 3fcf8990..f6f8181e 100644
 --- a/tools/shadow_skin.py
 +++ b/tools/shadow_skin.py
-@@ -519,7 +519,7 @@ def label_cmds(w, title_font=None):
+@@ -258,8 +258,8 @@ def expand_pictures(widgets):
+ # grows with them. Off (the default), they are the fixed 17 px (knob) / 15 px (toggle) names in the 120 px toggle box
+ # every existing skin was drawn with, whatever label_scale says.
+ SCALE_NAMES = False
+-def NAME_FONT(kind): return 21.0 * LABEL_SCALE if SCALE_NAMES else (17.0 if kind == "knob" else 15.0)
+-def NAME_H(): return round(28 * LABEL_SCALE) if SCALE_NAMES else 20
++def NAME_FONT(kind): return max(22.0, 21.0 * LABEL_SCALE) if SCALE_NAMES else 22.0   # PotentialSuite: 22 px, the Akai SDK 1.2 minimum
++def NAME_H(): return round(28 * LABEL_SCALE) if SCALE_NAMES else 26
+ def TOG_W(): return round(170 * LABEL_SCALE) if SCALE_NAMES else 120
+ 
+ 
+@@ -519,10 +519,10 @@ def label_cmds(w, title_font=None):
          return []
      s = LABEL_SCALE
      if k == "enum_h":
 -        return ["text|%d|%d|%s|%s|%s" % (w["cx"], w["cy"] - 33 // 2 - 22, s, INK, lab)]
-+        return ["text|%d|%d|%s|%s|%s" % (w["cx"], w["cy"] - 33 // 2 - 22, s, ACCENT_HI, lab)]   # same as enum_v
++        return ["text|%d|%d|%s|%s|%s" % (w["cx"], seg_rects(w)[0][1] - 22, s, ACCENT_HI, lab)]   # above the first row, whatever sh= is
      if k == "enum_v":
          n = len(w["options"])
-         return ["text|%d|%d|%s|%s|%s" % (w["cx"], w["cy"] - (n * 32) // 2 - 24, s, ACCENT_HI, lab)]
+-        return ["text|%d|%d|%s|%s|%s" % (w["cx"], w["cy"] - (n * 32) // 2 - 24, s, ACCENT_HI, lab)]
++        return ["text|%d|%d|%s|%s|%s" % (w["cx"], seg_rects(w)[0][1] - 24, s, ACCENT_HI, lab)]   # above the first segment, whatever sh= is
+     return []
+ 
+ 
 @@ -775,7 +775,8 @@ def build(layout_path, params, skin_dir, art_bin, png_from_ppm):
                                   % (w["kind"], w.get("key") or w.get("file") or w.get("title", "")))
      theme_conf = os.path.join(work, "theme.conf")
@@ -67,7 +82,36 @@ index 3fcf899..35a8948 100644
          for l in top if not l.startswith("qlinks_track")) + "\n")
      script.append("theme|" + theme_conf)
  
-@@ -1006,6 +1007,7 @@ def build(layout_path, params, skin_dir, art_bin, png_from_ppm):
+@@ -933,7 +934,7 @@ def build(layout_path, params, skin_dir, art_bin, png_from_ppm):
+                 if s * FRAMES > 16384:   # MPC garbles taller filmstrips (the knob drifts as it turns): docs/NOTES.md
+                     sys.stderr.write("warning: knob r=%d (%s): its %d px filmstrip is over MPC's 16384 px image limit; "
+                                      "use r <= %d\n" % (r, w["key"], s * FRAMES, (16384 // FRAMES - 10) // 2))
+-                name_h = NAME_H() if SCALE_NAMES else round(20 * LABEL_SCALE)
++                name_h = NAME_H() if SCALE_NAMES else max(26, round(20 * LABEL_SCALE))
+                 if w.get("ns") is not None:
+                     name_h = 0 if w["ns"] == 0 else max(name_h, round(w["ns"] * 1.2))
+                 name_y = s // 2 + r + 2
+@@ -975,7 +976,8 @@ def build(layout_path, params, skin_dir, art_bin, png_from_ppm):
+                                    "crop|%s|200|300|%d|%d" % (art("%s_%s" % (img, "on" if on else "off")), tw, th)]
+                     defs[key] = _local(key, [_action("Mouse Down", "Q-Link"), _action("Enter Pressed", "Toggle Switch")],
+                                        [_focus(cw, ch), _button(img + "_on.png", img + "_off.png", 1, 1, tw, th, (cw - tw) // 2, 0)] +
+-                                       ([] if nn else [_name_label(0, th + 4, cw, NAME_H(), NAME_FONT("toggle"), INK)]))
++                                       ([] if nn else [_name_label(0, th + 4, cw, NAME_H(), NAME_FONT("toggle"), INK)]) +
++                                       [_button(write_hit_png(skin_dir, cw, ch), write_hit_png(skin_dir, cw, ch), 1, 1, cw, ch)])
+                 kids.append(_placed(key, name, i, w["cx"] - cw // 2, w["cy"] - th // 2, cw, ch))
+             elif kind == "toggle":
+                 cw = max(53, w.get("bw") or TOG_W())   # bw=: a narrower touch box (and name) for close neighbours
+@@ -988,7 +990,8 @@ def build(layout_path, params, skin_dir, art_bin, png_from_ppm):
+                                    "crop|%s|74|86|53|29" % art("sh_pill_%s" % ("on" if on else "off"))]
+                     defs[key] = _local(key, [_action("Mouse Down", "Q-Link"), _action("Enter Pressed", "Toggle Switch")],
+                                        [_focus(cw, th_), _button("sh_pill_on.png", "sh_pill_off.png", 1, 1, 53, 29, (cw - 53) // 2, 4)] +
+-                                       ([] if nn else [_name_label(0, 34, cw, NAME_H(), NAME_FONT("toggle"), INK)]))
++                                       ([] if nn else [_name_label(0, 34, cw, NAME_H(), NAME_FONT("toggle"), INK)]) +
++                                       [_button(write_hit_png(skin_dir, cw, th_), write_hit_png(skin_dir, cw, th_), 1, 1, cw, th_)])
+                 kids.append(_placed(key, name, i, w["cx"] - cw // 2, w["cy"] - 18, cw, th_))
+             elif kind == "button":
+                 x, y, bw, bh = button_rect(w, base_dir)
+@@ -1006,6 +1009,7 @@ def build(layout_path, params, skin_dir, art_bin, png_from_ppm):
                      scale = min((bw - 24) / (max(len(longer), 1) * 10.0), (bh - 12) / 14.0)
                      if scale < 1.15:
                          scale = 1.15
@@ -75,7 +119,30 @@ index 3fcf899..35a8948 100644
                  live_cap = bool(w.get("tsize") and w.get("get") in index)
                  on_fill = BTN_ON or ACCENT
                  for state, col, lab in (("off", base, lab_off), ("on", on_fill, lab_on)):
-@@ -1378,8 +1380,13 @@ def build(layout_path, params, skin_dir, art_bin, png_from_ppm):
+@@ -1268,7 +1272,8 @@ def build(layout_path, params, skin_dir, art_bin, png_from_ppm):
+                     on_img = img + "_off.png" if vel else img + "_on.png"
+                     defs.setdefault(key, _local(key, acts,
+                                                 [_focus(tw, th), _button(on_img, img + "_off.png", 1, 1, tw, th),
+-                                                 _value_label(lx, ly, lw, lh, size, colour, just, style=style, font=font)]))
++                                                 _value_label(lx, ly, lw, lh, size, colour, just, style=style, font=font)] +
++                                                ([] if not acts else [_button(write_hit_png(skin_dir, tw, th), write_hit_png(skin_dir, tw, th), 1, 1, tw, th)])))
+                     kids.append(_placed(key, "%s %d" % (name, slot + 1), index[sk], x, y, tw, th, focus="Yes" if slot == 0 else "No"))
+                     if vel and sk in index:
+                         for level in (1, 2, 3, 4):
+@@ -1362,10 +1367,10 @@ def build(layout_path, params, skin_dir, art_bin, png_from_ppm):
+         group_font = ImageFont.truetype(TITLE_FONT, 18) if TITLE_FONT else None
+         for w in groups:   # enum_h/enum_v's own group label -- see label_cmds()'s title_font branch
+             if w["kind"] == "enum_h":
+-                gx, gy, color = w["cx"], w["cy"] - 33 // 2 - 22, INK
++                gx, gy, color = w["cx"], seg_rects(w)[0][1] - 22, INK   # above the first row, whatever sh= is
+             else:
+                 n = len(w["options"])
+-                gx, gy, color = w["cx"], w["cy"] - (n * 32) // 2 - 24, ACCENT_HI
++                gx, gy, color = w["cx"], seg_rects(w)[0][1] - 24, ACCENT_HI   # above the first segment, whatever sh= is
+             tb = dr.textbbox((0, 0), w["label"], font=group_font)
+             tw, th = tb[2] - tb[0], tb[3] - tb[1]
+             dr.text((gx - ox - tw / 2 - tb[0], gy - oy - th / 2 - tb[1]), w["label"], font=group_font, fill="#" + color)
+@@ -1378,8 +1383,13 @@ def build(layout_path, params, skin_dir, art_bin, png_from_ppm):
          for path, w_px, h_px, text, color in label_overlays:
              im = Image.open(path).convert("RGB")
              dr = ImageDraw.Draw(im)
